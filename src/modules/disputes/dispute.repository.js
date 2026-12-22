@@ -55,6 +55,9 @@ const save = (dispute, options = {}) => dispute.save(options);
 /** Find one weight dispute by _id. */
 const findWeightById = (id) => WeightDispute.findById(id);
 
+/** Find the weight dispute raised on a shipment, if any. */
+const findWeightByShipment = (shipmentId) => WeightDispute.findOne({ shipmentId });
+
 /**
  * Paginated list of weight disputes with shipment population.
  * Returns [disputes[], total].
@@ -107,6 +110,7 @@ module.exports = {
   save,
   // Weight Disputes
   findWeightById,
+  findWeightByShipment,
   findWeightPaginated,
   createWeightInSession,
   saveWeight,

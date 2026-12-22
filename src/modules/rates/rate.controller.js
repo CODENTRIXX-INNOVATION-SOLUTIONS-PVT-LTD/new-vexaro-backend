@@ -1,6 +1,7 @@
 'use strict';
 
 const rateService = require('./rate.service');
+const { toVisibleRateCard } = require('../pricing/cost-visibility');
 const { success, created, paginated } = require('../../utils/response');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { UserRole } = require('../../constants');
@@ -15,7 +16,7 @@ const getRateCards = async (req, res) => {
   const cards = await remember(KEYS.rateCards(), TTL.RATE_CARDS, async () => {
     return rateService.getRateCardsService();
   });
-  success(res, 'Rate cards retrieved', cards);
+  success(res, 'Rate cards retrieved', cards.map((card) => toVisibleRateCard(card, req.user)));
 };
 
 const createRateCard = async (req, res) => {
@@ -28,7 +29,7 @@ const getRateCardById = async (req, res) => {
   const card = await remember(KEYS.rateCard(req.params.id), TTL.RATE_CARDS, async () => {
     return rateService.getRateCardByIdService(req.params.id);
   });
-  success(res, 'Rate card retrieved', card);
+  success(res, 'Rate card retrieved', toVisibleRateCard(card, req.user));
 };
 
 const updateRateCard = async (req, res) => {

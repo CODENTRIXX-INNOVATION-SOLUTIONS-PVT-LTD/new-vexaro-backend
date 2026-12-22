@@ -62,7 +62,8 @@ const createShipmentSchema = z.object({
   merchantId:    mongoIdSchema.optional(),
 
   carrierId: z.string().trim().optional(),
-  carrierCost: z.number().min(0).optional(),
+  // Shipping price shown to the user. Only ever used to refuse a booking that would cost more.
+  expectedCost: z.number().min(0).optional(),
   merchantMarkup: z.number().min(0, 'Merchant markup cannot be negative').max(1000000, 'Merchant markup is too large').multipleOf(0.01, 'Merchant markup can have at most two decimal places').optional().default(0),
 }).superRefine((data, ctx) => {
   const hasSingleItem = Boolean(data.productName || data.sku || data.quantity || data.sellingPrice !== undefined);

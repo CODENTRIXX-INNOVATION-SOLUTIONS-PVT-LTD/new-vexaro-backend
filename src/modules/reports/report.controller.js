@@ -4,6 +4,7 @@ const reportService = require('./report.service');
 const reportRepository = require('./report.repository');
 const { success } = require('../../utils/response');
 const { UserRole } = require('../../constants');
+const { hideCosts } = require('../pricing/cost-visibility');
 
 /**
  * Report Controller
@@ -13,7 +14,7 @@ const { UserRole } = require('../../constants');
 const getShipmentsReport = async (req, res) => {
   const query = req.validated.query;
   const data = await reportService.shipmentReportService(query, req.user);
-  success(res, 'Shipment report', data);
+  success(res, 'Shipment report', { ...data, summary: hideCosts(data.summary, req.user) });
 };
 
 const getRevenueReport = async (req, res) => {

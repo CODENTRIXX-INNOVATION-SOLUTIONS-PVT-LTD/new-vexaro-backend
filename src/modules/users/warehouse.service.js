@@ -2,6 +2,7 @@
 
 const warehouseRepository = require('./warehouse.repository');
 const { logAuditEvent } = require('../audit/audit.service');
+const { UserRole } = require('../../constants');
 
 /**
  * Get all active warehouses for a given merchant.
@@ -122,9 +123,95 @@ const updateAddressService = async (warehouseId, dto, merchantId) => {
   return warehouse;
 };
 
+// ─── Super Admin: manage a merchant's warehouse addresses ─────────────────────
+
+const assertMerchant = async (merchantId) => {
+  // Lazy require avoids a circular import between user and warehouse modules.
+  const userRepository = require('./user.repository');
+  const merchant = await userRepository.findOne({ _id: merchantId, deletedAt: null });
+  if (!merchant) {
+    throw Object.assign(new Error('Merchant not found.'), { statusCode: 404 });
+  }
+  if (merchant.role !== UserRole.MERCHANT) {
+    throw Object.assign(new Error('Target user is not a merchant.'), { statusCode: 400 });
+  }
+  return merchant;
+};
+
+/**
+ * List all active warehouses of a merchant (Super Admin).
+ */
+const adminListMerchantWarehousesService = async (merchantId) => {
+  await assertMerchant(merchantId);
+  return warehouseRepository.findAllByMerchantId(merchantId);
+};
+
+/**
+ * Update a merchant warehouse's address (Super Admin) and re-register it with
+ * Velocity so future pickups use the new address. If the Velocity call fails,
+ * the stale Velocity id is cleared so the next forward shipment re-registers
+ * the warehouse instead of booking pickups at the old address.
+ */
+const adminUpdateWarehouseAddressService = async (merchantId, warehouseId, dto, caller) => {
+  const merchant = await assertMerchant(merchantId);
+
+  const warehouse = await warehouseRepository.findByIdAndMerchant(warehouseId, merchantId);
+  if (!warehouse) {
+    throw Object.assign(new Error('Warehouse not found for this merchant.'), { statusCode: 404 });
+  }
+
+  const previousAddress = {
+    address: warehouse.address,
+    city: warehouse.city,
+    state: warehouse.state,
+    pincode: warehouse.pincode,
+    country: warehouse.country,
+  };
+
+  warehouse.address = dto.addressLine;
+  warehouse.city = dto.city;
+  warehouse.state = dto.state;
+  warehouse.pincode = dto.pincode;
+  if (dto.country) warehouse.country = dto.country;
+
+  const addressChanged = Object.keys(previousAddress).some(
+    (key) => String(previousAddress[key] ?? '') !== String(warehouse[key] ?? ''),
+  );
+
+  const velocitySync = { attempted: false, synced: false, error: null };
+
+  if (addressChanged) {
+    velocitySync.attempted = true;
+    try {
+      const { velocityClient } = require('../../utils/velocity');
+      const merchantName =
+        merchant.companyName || `${merchant.firstName || ''} ${merchant.lastName || ''}`.trim();
+      warehouse.velocityWarehouseId = await velocityClient.createWarehouse(warehouse, merchantName);
+      warehouse.velocitySyncedAt = new Date();
+      velocitySync.synced = true;
+    } catch (err) {
+      warehouse.velocityWarehouseId = null;
+      velocitySync.error = err.message || 'Velocity sync failed';
+    }
+  }
+
+  await warehouseRepository.save(warehouse);
+
+  logAuditEvent(
+    caller.userId,
+    'WAREHOUSE_ADDRESS_UPDATED_BY_ADMIN',
+    { warehouseId: warehouse._id, merchantId, previousAddress, velocitySync },
+    warehouse._id,
+  );
+
+  return { warehouse, velocitySync };
+};
+
 module.exports = {
   getWarehousesService,
   getWarehouseByIdService,
   updateContactService,
   updateAddressService,
+  adminListMerchantWarehousesService,
+  adminUpdateWarehouseAddressService,
 };

@@ -1,6 +1,7 @@
 'use strict';
 
 const { z } = require('zod/v4');
+const { ShipmentServiceType } = require('../../../constants');
 const { objectIdSchema } = require('../common/base.schemas');
 const { validateDateRange } = require('../../validators/date.validator');
 
@@ -25,6 +26,24 @@ function validateRange(value, ctx) {
   }
 }
 
+const dateOnlySchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD');
+
+const profitQueryDto = z.object({
+  dateFrom: dateOnlySchema.optional(),
+  dateTo: dateOnlySchema.optional(),
+  merchantId: objectIdSchema.optional(),
+  // "direct" selects merchants that have no distributor
+  distributorId: z.union([z.literal('direct'), objectIdSchema]).optional(),
+  serviceType: z.enum(Object.values(ShipmentServiceType)).optional(),
+  carrier: z.string().trim().min(1).max(100).optional(),
+}).superRefine(validateRange);
+
+const profitShipmentsQueryDto = profitQueryDto.safeExtend({
+  search: z.string().trim().min(1).max(50).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 const createExportJobSchema = z.object({
   type: z.enum(['SHIPMENTS', 'REVENUE']),
   format: z.enum(['CSV', 'XLSX', 'PDF']),
@@ -45,6 +64,8 @@ const downloadParamsSchema = z.object({
 });
 
 module.exports = {
+  profitQueryDto,
+  profitShipmentsQueryDto,
   reportQueryDto,
   exportQueryDto,
   createExportJobSchema,

@@ -4,6 +4,7 @@ const { velocityClient } = require("../../../utils/velocity");
 const { remember, TTL, KEYS } = require("../../../utils/cache");
 const { UserRole, ShipmentStatus } = require("../../../constants");
 const { Shipment } = require("../shipment.model");
+const { getCarrierTotal } = require("./shipment-carrier-rate.service");
 
 const toIdString = (value) => {
   if (!value) return "";
@@ -176,14 +177,7 @@ const getVelocityRatesService = async (dto, caller) => {
     if (rawCarriers.length > 0) {
       const enrichedCarriers = rawCarriers.map((carrier) => {
         // Use the actual carrier rates from Velocity API response
-        const carrierTotal = Number(
-          carrier.charges?.total_forward_charges ??
-          carrier.charges?.total_return_charges ??
-          carrier.total_amount ??
-          carrier.rate ??
-          carrier.total ??
-          0
-        );
+        const carrierTotal = getCarrierTotal(carrier);
 
         let merchantCost = carrierTotal;
         let distributorCost = carrierTotal;

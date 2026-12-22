@@ -1,7 +1,11 @@
 'use strict';
 
-const { success } = require('../../utils/response');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
+const { success, paginated } = require('../../utils/response');
+const { buildPaginationMeta } = require('../../utils/pagination');
 const superAdminReportService = require('./super-admin-report.service');
+const profitReportService = require('./profit-report.service');
 
 /**
  * Super Admin Report Controller
@@ -163,7 +167,35 @@ const regionalDistribution = async (req, res) => {
   success(res, 'Regional distribution retrieved', data);
 };
 
+// Profit & Margin Report Endpoints
+const profitReport = async (req, res) => {
+  const data = await profitReportService.getProfitReportService(req.validated.query);
+  success(res, 'Profit report retrieved', data);
+};
+
+const profitShipments = async (req, res) => {
+  const { items, total, page, limit } = await profitReportService.listProfitShipmentsService(req.validated.query);
+  paginated(res, 'Profit shipments retrieved', { shipments: items }, buildPaginationMeta(total, page, limit));
+};
+
+const profitFilters = async (_req, res) => {
+  const data = await profitReportService.getProfitFiltersService();
+  success(res, 'Profit filters retrieved', data);
+};
+
+const profitExport = async (req, res) => {
+  const query = req.validated.query;
+  const { dateFrom, dateTo } = profitReportService.resolveRange(query);
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename=profit-${dateFrom}-to-${dateTo}.csv`);
+  await pipeline(Readable.from(profitReportService.exportProfitCsvService(query)), res);
+};
+
 module.exports = {
+  profitReport,
+  profitShipments,
+  profitFilters,
+  profitExport,
   dashboardSummary,
   shipmentTrend,
   shipmentStatus,

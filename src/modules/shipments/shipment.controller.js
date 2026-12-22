@@ -24,6 +24,7 @@ const { success, created, paginated } = require('../../utils');
 const { wrapController } = require('../../utils/errors');
 const { getPaginationParams, buildPaginationMeta } = require('../../utils/pagination');
 const { parse } = require('csv-parse/sync');
+const { hideCosts, toVisibleRates } = require('../pricing/cost-visibility');
 const { generateCustomerBillService, getCustomerBillSummaryService } = require('./services/customer-bill.service');
 
 // ─── Multer: memory storage for CSV upload ────────────────────────────────────
@@ -36,14 +37,14 @@ const listShipments = withErrorHandling(async (req, res) => {
   const { page, limit } = getPaginationParams(query, 20);
   const { items, total } = await listShipmentsService(query, req.user);
   const meta = buildPaginationMeta(total, page, limit);
-  paginated(res, 'Shipments retrieved successfully', { shipments: items }, meta);
+  paginated(res, 'Shipments retrieved successfully', { shipments: items.map((item) => hideCosts(item, req.user)) }, meta);
 });
 
 // ─── POST /api/shipments ───────────────────────────────────────────────────────
 const createShipment = withErrorHandling(async (req, res) => {
   const dto = req.validated.body;
   const shipment = await createShipmentService(dto, req.user);
-  created(res, 'Shipment created successfully', shipment);
+  created(res, 'Shipment created successfully', hideCosts(shipment, req.user));
 });
 
 // ─── GET /api/shipments/stats ─────────────────────────────────────────────────
@@ -117,7 +118,7 @@ const trackByAWB = withErrorHandling(async (req, res) => {
 // ─── GET /api/shipments/:id ───────────────────────────────────────────────────
 const getShipmentById = withErrorHandling(async (req, res) => {
   const shipment = await getShipmentByIdService(req.params.id, req.user);
-  success(res, 'Shipment retrieved successfully', shipment);
+  success(res, 'Shipment retrieved successfully', hideCosts(shipment, req.user));
 });
 
 const downloadCustomerBill = withErrorHandling(async (req, res) => {
@@ -137,7 +138,7 @@ const getCustomerBillSummary = withErrorHandling(async (req, res) => {
 const updateShipment = withErrorHandling(async (req, res) => {
   const dto = req.validated.body;
   const shipment = await updateShipmentService(req.params.id, dto, req.user);
-  success(res, 'Shipment updated successfully', shipment);
+  success(res, 'Shipment updated successfully', hideCosts(shipment, req.user));
 });
 
 // ─── DELETE /api/shipments/:id ────────────────────────────────────────────────
@@ -150,7 +151,7 @@ const deleteShipment = withErrorHandling(async (req, res) => {
 const updateStatus = withErrorHandling(async (req, res) => {
   const dto = req.validated.body;
   const shipment = await updateStatusService(req.params.id, dto, req.user);
-  success(res, `Shipment status updated to ${shipment.status}`, shipment);
+  success(res, `Shipment status updated to ${shipment.status}`, hideCosts(shipment, req.user));
 });
 
 // ─── POST /api/shipments/bulk-upload ─────────────────────────────────────────
@@ -326,17 +327,17 @@ const validatePincodeLocation = withErrorHandling(async (req, res) => {
 const getVelocityRates = withErrorHandling(async (req, res) => {
   const dto = req.validated.body;
   const result = await getVelocityRatesService(dto, req.user);
-  success(res, 'Velocity rates retrieved successfully', result);
+  success(res, 'Velocity rates retrieved successfully', toVisibleRates(result, req.user));
 });
 
 const reattemptVelocityDelivery = withErrorHandling(async (req, res) => {
   const result = await reattemptVelocityDeliveryService(req.validated.body, req.user);
-  success(res, 'Velocity reattempt requested successfully', result);
+  success(res, 'Velocity reattempt requested successfully', { ...result, shipment: hideCosts(result.shipment, req.user) });
 });
 
 const initiateVelocityRto = withErrorHandling(async (req, res) => {
   const result = await initiateVelocityRtoService(req.validated.body, req.user);
-  success(res, 'Velocity RTO requested successfully', result);
+  success(res, 'Velocity RTO requested successfully', { ...result, shipment: hideCosts(result.shipment, req.user) });
 });
 
 const listVelocityForwardShipments = withErrorHandling(async (req, res) => {
@@ -353,7 +354,7 @@ const listVelocityReturnShipments = withErrorHandling(async (req, res) => {
 const createReverseShipment = withErrorHandling(async (req, res) => {
   const dto = req.validated.body;
   const shipment = await createReverseShipmentService(dto, req.user);
-  created(res, 'Reverse shipment created successfully', shipment);
+  created(res, 'Reverse shipment created successfully', hideCosts(shipment, req.user));
 });
 
 module.exports = {
