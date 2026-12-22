@@ -6,6 +6,7 @@ const { success, paginated } = require('../../utils/response');
 const { buildPaginationMeta } = require('../../utils/pagination');
 const superAdminReportService = require('./super-admin-report.service');
 const profitReportService = require('./profit-report.service');
+const tabReportsService = require('./tab-reports.service');
 
 /**
  * Super Admin Report Controller
@@ -15,6 +16,27 @@ const profitReportService = require('./profit-report.service');
 const dashboardSummary = async (req, res) => {
   const data = await superAdminReportService.getReportsOverviewService(req.user);
   success(res, 'Dashboard summary retrieved', data);
+};
+
+// Reports page: one endpoint per tab
+const shipmentTab = async (req, res) => {
+  const data = await tabReportsService.getShipmentTabService(req.validated.query);
+  success(res, 'Shipment report retrieved', data);
+};
+
+const revenueTab = async (req, res) => {
+  const data = await tabReportsService.getRevenueTabService(req.validated.query);
+  success(res, 'Revenue report retrieved', data);
+};
+
+const merchantTab = async (req, res) => {
+  const data = await tabReportsService.getMerchantTabService(req.validated.query);
+  success(res, 'Merchant report retrieved', data);
+};
+
+const distributorTab = async (req, res) => {
+  const data = await tabReportsService.getDistributorTabService(req.validated.query);
+  success(res, 'Distributor report retrieved', data);
 };
 
 // Shipment Report Endpoints
@@ -192,6 +214,10 @@ const profitExport = async (req, res) => {
 };
 
 module.exports = {
+  shipmentTab,
+  revenueTab,
+  merchantTab,
+  distributorTab,
   profitReport,
   profitShipments,
   profitFilters,

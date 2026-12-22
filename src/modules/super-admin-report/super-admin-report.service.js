@@ -17,12 +17,12 @@ const getReportsOverviewService = async (user) => {
   const totalMerchants = await User.countDocuments({ role: UserRole.MERCHANT, deletedAt: null });
   const totalDistributors = await User.countDocuments({ role: UserRole.DISTRIBUTOR, deletedAt: null });
   
-  // Calculate total revenue from transactions
-  const revenueAggregation = await Transaction.aggregate([
-    { $match: { type: { $in: ['CREDIT', 'TOPUP', 'COD_CREDIT'] } } },
-    { $group: { _id: null, total: { $sum: '$amount' } } }
+  // What merchants paid for shipments; same rules as the Profit & Margin report
+  const revenueAggregation = await Shipment.aggregate([
+    { $match: { deletedAt: null, status: { $ne: ShipmentStatus.CANCELLED }, isReturn: { $ne: true } } },
+    { $group: { _id: null, total: { $sum: '$merchantCost' } } }
   ]);
-  const totalRevenue = revenueAggregation[0]?.total || 0;
+  const totalRevenue = Math.round((revenueAggregation[0]?.total || 0) * 100) / 100;
 
   return {
     totalShipments,

@@ -41,6 +41,9 @@ const resolveRange = (query, now = new Date()) => {
   return { dateFrom, dateTo, start, end, days: Math.round((end - start) / DAY_MS) };
 };
 
+/** Long ranges are plotted per month so the chart stays readable. */
+const resolveUnit = (range) => (range.days <= MAX_DAILY_TREND_DAYS ? 'day' : 'month');
+
 // aggregate() does not cast strings, so IDs are converted explicitly.
 const buildScope = (query) => {
   const scope = {};
@@ -133,7 +136,7 @@ const getAdjustments = async (query, range) => {
 
 const getProfitReportService = async (query) => {
   const range = resolveRange(query);
-  const unit = range.days <= MAX_DAILY_TREND_DAYS ? 'day' : 'month';
+  const unit = resolveUnit(range);
 
   const [[facets], adjustments] = await Promise.all([
     Shipment.aggregate([
@@ -300,7 +303,14 @@ const exportProfitCsvService = async function* (query) {
 };
 
 module.exports = {
+  IST_OFFSET,
   resolveRange,
+  resolveUnit,
+  listPeriods,
+  buildShipmentFilter,
+  roundMoney,
+  marginPercent,
+  userName,
   getProfitReportService,
   listProfitShipmentsService,
   getProfitFiltersService,

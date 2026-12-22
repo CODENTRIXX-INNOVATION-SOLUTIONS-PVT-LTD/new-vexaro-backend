@@ -58,6 +58,12 @@ router.get('/distributors/activities', requireRole(UserRole.SUPER_ADMIN), valida
 router.get('/distributors/performance', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: emptyObjectSchema }), wrap(superAdminReportController.distributorPerformance));
 router.get('/distributors/regional-distribution', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: emptyObjectSchema }), wrap(superAdminReportController.regionalDistribution));
 
+// Reports page: one endpoint per tab
+router.get('/tabs/shipments', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.tabReportQueryDto }), wrap(superAdminReportController.shipmentTab));
+router.get('/tabs/revenue', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.tabReportQueryDto }), wrap(superAdminReportController.revenueTab));
+router.get('/tabs/merchants', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.tabReportQueryDto }), wrap(superAdminReportController.merchantTab));
+router.get('/tabs/distributors', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.tabReportQueryDto }), wrap(superAdminReportController.distributorTab));
+
 // Profit & Margin Report Endpoints
 router.get('/profit', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.profitQueryDto }), wrap(superAdminReportController.profitReport));
 router.get('/profit/shipments', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.profitShipmentsQueryDto }), wrap(superAdminReportController.profitShipments));

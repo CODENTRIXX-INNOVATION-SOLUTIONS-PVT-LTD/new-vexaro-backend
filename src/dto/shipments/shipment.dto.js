@@ -129,10 +129,18 @@ const updateStatusSchema = z.object({
 });
 
 // ─── List shipments query ──────────────────────────────────────────────────────
+// One status, or several separated by commas (e.g. "PICKED_UP,OUT_FOR_DELIVERY").
+const statusListSchema = z.string()
+  .transform((value) => value.split(',').map((status) => status.trim()))
+  .pipe(z.array(z.enum(Object.values(ShipmentStatus))).min(1))
+  .transform((statuses) => (statuses.length === 1 ? statuses[0] : statuses));
+
 const listShipmentsQuerySchema = z.object({
   page:  z.string().optional().transform((v) => (v ? parseInt(v, 10) : 1)).pipe(z.number().int().min(1)),
   limit: z.string().optional().transform((v) => (v ? parseInt(v, 10) : 20)).pipe(z.number().int().min(1).max(100)),
-  status:       z.enum(Object.values(ShipmentStatus)).optional(),
+  sortBy:       z.enum(['createdAt', 'awb', 'carrier', 'weight']).default('createdAt'),
+  sortOrder:    z.enum(['asc', 'desc']).default('desc'),
+  status:       statusListSchema.optional(),
   isReturn:     z.string().optional().transform((v) => {
     if (v === undefined || v === '') return undefined;
     return ['true', '1', 'yes'].includes(String(v).toLowerCase());

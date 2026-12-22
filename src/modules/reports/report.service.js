@@ -37,7 +37,7 @@ const shipmentReportService = async (query, caller) => {
   return remember(cacheKey, TTL.REPORT, async () => {
     const filter = buildScope(caller, query);
 
-    const [totals, byStatus, byService, dailyVolume, dailyStatusTrends] = await Promise.all([
+    const [totals, byStatus, byService, byCourier, dailyVolume, dailyStatusTrends] = await Promise.all([
       // Overall totals
       reportRepository.aggregateShipments([
         { $match: filter },
@@ -66,6 +66,13 @@ const shipmentReportService = async (query, caller) => {
       reportRepository.aggregateShipments([
         { $match: filter },
         { $group: { _id: '$serviceType', count: { $sum: 1 } } },
+      ]),
+
+      // By courier, busiest first (shipments never booked with a courier are left out)
+      reportRepository.aggregateShipments([
+        { $match: { ...filter, carrier: { $nin: [null, ''] } } },
+        { $group: { _id: '$carrier', count: { $sum: 1 } } },
+        { $sort:  { count: -1, _id: 1 } },
       ]),
 
       // Daily volume (last 30 days)
@@ -104,6 +111,7 @@ const shipmentReportService = async (query, caller) => {
       },
       byStatus: statusMap,
       byService: byService.reduce((a, s) => { a[s._id] = s.count; return a; }, {}),
+      byCourier: byCourier.map(({ _id, count }) => ({ courier: _id, count })),
       dailyVolume,
       dailyStatusTrends,
     };

@@ -12,6 +12,7 @@ const {
   bulkUpload,
   getBulkUploadStatus,
   checkServiceability,
+  lookupPincode,
   validatePincodeLocation,
   getVelocityRates,
   reattemptVelocityDelivery,
@@ -66,6 +67,9 @@ router.post(
 router.get('/bulk-status/:jobId', validateRequest({ params: schemas.bulkJobParamsSchema }), getBulkUploadStatus);
 // POST /api/shipments/serviceability — live Velocity route check
 router.post('/serviceability', validateRequest({ body: schemas.serviceabilitySchema }), checkServiceability);
+
+// GET  /api/shipments/pincode/:pincode — state and city for a pincode
+router.get('/pincode/:pincode', validateRequest({ params: schemas.pincodeParamsSchema }), lookupPincode);
 
 // POST /api/shipments/pincode/validate - verify receiver pincode against selected state/city
 router.post('/pincode/validate', validateRequest({ body: schemas.pincodeLocationSchema }), validatePincodeLocation);

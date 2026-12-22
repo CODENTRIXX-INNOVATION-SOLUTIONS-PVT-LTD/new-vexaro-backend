@@ -28,6 +28,11 @@ function validateRange(value, ctx) {
 
 const dateOnlySchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD');
 
+const tabReportQueryDto = z.object({
+  dateFrom: dateOnlySchema.optional(),
+  dateTo: dateOnlySchema.optional(),
+}).superRefine(validateRange);
+
 const profitQueryDto = z.object({
   dateFrom: dateOnlySchema.optional(),
   dateTo: dateOnlySchema.optional(),
@@ -64,6 +69,7 @@ const downloadParamsSchema = z.object({
 });
 
 module.exports = {
+  tabReportQueryDto,
   profitQueryDto,
   profitShipmentsQueryDto,
   reportQueryDto,
