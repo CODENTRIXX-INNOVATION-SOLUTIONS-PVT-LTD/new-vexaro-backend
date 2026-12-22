@@ -46,7 +46,7 @@ const buildShipmentFilter = (caller, query = {}) => {
   }
 
   // Common optional filters available to all roles
-  if (query.status) filter.status = query.status;
+  if (query.status) filter.status = Array.isArray(query.status) ? { $in: query.status } : query.status;
   if (typeof query.isReturn === 'boolean') filter.isReturn = query.isReturn;
   if (query.shipmentType) filter.shipmentType = query.shipmentType;
 

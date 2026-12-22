@@ -16,6 +16,7 @@ const {
   listVelocityForwardShipmentsService,
   listVelocityReturnShipmentsService,
   createReverseShipmentService,
+  lookupPincodeService,
   validatePincodeLocationService,
 } = require('./shipment.service');
 const { BulkJob } = require('./bulk-job.model');
@@ -314,6 +315,12 @@ const checkServiceability = withErrorHandling(async (req, res) => {
   success(res, 'Serviceability checked successfully', result);
 });
 
+// ─── GET /api/shipments/pincode/:pincode ─────────────────────────────────────
+const lookupPincode = withErrorHandling(async (req, res) => {
+  const result = await lookupPincodeService(req.validated.params.pincode);
+  success(res, result.found ? 'Pincode found' : 'Pincode not found', result);
+});
+
 const validatePincodeLocation = withErrorHandling(async (req, res) => {
   const result = await validatePincodeLocationService(req.validated.body);
   success(
@@ -369,6 +376,7 @@ module.exports = {
   bulkUpload,
   getBulkUploadStatus,
   checkServiceability,
+  lookupPincode,
   validatePincodeLocation,
   getVelocityRates,
   reattemptVelocityDelivery,
