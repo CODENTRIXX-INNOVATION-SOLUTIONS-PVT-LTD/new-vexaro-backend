@@ -58,6 +58,12 @@ router.get('/distributors/activities', requireRole(UserRole.SUPER_ADMIN), valida
 router.get('/distributors/performance', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: emptyObjectSchema }), wrap(superAdminReportController.distributorPerformance));
 router.get('/distributors/regional-distribution', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: emptyObjectSchema }), wrap(superAdminReportController.regionalDistribution));
 
+// Profit & Margin Report Endpoints
+router.get('/profit', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.profitQueryDto }), wrap(superAdminReportController.profitReport));
+router.get('/profit/shipments', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.profitShipmentsQueryDto }), wrap(superAdminReportController.profitShipments));
+router.get('/profit/filters', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: emptyObjectSchema }), wrap(superAdminReportController.profitFilters));
+router.get('/profit/export', requireRole(UserRole.SUPER_ADMIN), validateRequest({ query: schemas.profitShipmentsQueryDto }), wrap(superAdminReportController.profitExport));
+
 // ─── Generic Report Endpoints (Existing) ────────────────────────────────────────
 
 // GET /api/reports/shipments     — shipment volume, status breakdown, delivery rate

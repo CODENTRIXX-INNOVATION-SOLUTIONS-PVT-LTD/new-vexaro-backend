@@ -34,6 +34,8 @@ const {
   approveRequest,
   rejectRequest,
   cancelRequest,
+  adminListMerchantWarehouses,
+  adminUpdateWarehouseAddress,
 } = require('./warehouse.controller');
 const { syncWarehouseToVelocityService } = require('./user.service');
 const { validateRequest } = require('../../validation');
@@ -800,6 +802,23 @@ router.post(
     const result = await syncWarehouseToVelocityService(req.params.id, req.user);
     success(res, `Warehouse synced to Velocity: ${result.velocityWarehouseId}`, result);
   }),
+);
+
+// GET    /api/users/:id/warehouses — Super Admin lists a merchant's warehouses
+router.get(
+  '/:id/warehouses',
+  requireRole(UserRole.SUPER_ADMIN),
+  validateRequest({ params: schemas.userIdParamsSchema }),
+  adminListMerchantWarehouses,
+);
+
+// PATCH  /api/users/:id/warehouses/:warehouseId — Super Admin edits a merchant
+// warehouse address and re-registers it with Velocity
+router.patch(
+  '/:id/warehouses/:warehouseId',
+  requireRole(UserRole.SUPER_ADMIN),
+  validateRequest({ params: schemas.merchantWarehouseParamsSchema, body: schemas.addressChangeRequestSchema }),
+  adminUpdateWarehouseAddress,
 );
 
 // GET    /api/users/:id/warehouse — view merchant warehouse details

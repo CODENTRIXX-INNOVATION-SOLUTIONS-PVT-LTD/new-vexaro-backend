@@ -22,7 +22,7 @@ function parseDate(value, options = {}) {
   const input = value.trim();
   if (allowDateOnly && DATE_ONLY.test(input)) {
     const parsed = new Date(`${input}T00:00:00.000Z`);
-    return parsed.toISOString().startsWith(input) ? parsed : null;
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(input) ? parsed : null;
   }
   if (requireTimezone && !ISO_DATETIME.test(input)) return null;
   const parsed = new Date(input);

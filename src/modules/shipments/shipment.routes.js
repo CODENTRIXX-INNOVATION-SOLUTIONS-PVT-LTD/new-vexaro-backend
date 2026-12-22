@@ -87,16 +87,17 @@ router.post(
   initiateVelocityRto,
 );
 
+// Raw Velocity order lists cover the whole Vexaro account, not one distributor's shipments.
 router.post(
   '/velocity/orders/forward',
-  requireRole(UserRole.SUPER_ADMIN, UserRole.DISTRIBUTOR),
+  requireRole(UserRole.SUPER_ADMIN),
   validateRequest({ body: schemas.velocityOrderDetailsSchema }),
   listVelocityForwardShipments,
 );
 
 router.post(
   '/velocity/orders/returns',
-  requireRole(UserRole.SUPER_ADMIN, UserRole.DISTRIBUTOR),
+  requireRole(UserRole.SUPER_ADMIN),
   validateRequest({ body: schemas.velocityOrderDetailsSchema }),
   listVelocityReturnShipments,
 );

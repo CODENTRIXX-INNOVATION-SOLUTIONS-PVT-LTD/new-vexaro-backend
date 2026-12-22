@@ -5,12 +5,27 @@ const { runInTransaction } = require('../../../utils/transaction');
 const disputeRepository = require('../dispute.repository');
 const shipmentRepository = require('../../shipments/shipment.repository');
 const { applyTransaction } = require('../../finance/finance.service');
+const financeRepository = require('../../finance/finance.repository');
 const { createNotification } = require('../../notifications/notification.service');
+const { toIdString } = require('../shared/dispute.helpers');
 
-const toIdString = (value) => {
-  if (!value) return '';
-  if (value._id) return value._id.toString();
-  return value.toString();
+/**
+ * Refunds exactly what this user was charged for the weight dispute, or nothing if they
+ * were never charged (as with distributors on disputes raised before they were debited).
+ */
+const refundDisputeCharge = async (session, { shipment, userId, reference, caller }) => {
+  const charge = await financeRepository.findTransaction(
+    { shipmentId: shipment._id, userId, type: TransactionType.DISPUTE_CHARGE },
+    session,
+  );
+  if (!charge) return;
+
+  await applyTransaction(session, userId, TransactionType.REFUND, charge.amount, {
+    reference,
+    shipmentId: shipment._id,
+    performedBy: caller.userId,
+    note: `Weight dispute reversal refund for shipment ${shipment.awb}`,
+  });
 };
 
 const updateDisputeService = async (id, dto, caller) => {
@@ -79,7 +94,11 @@ const resolveWeightDisputeService = async (id, dto, caller) => {
     throw Object.assign(new Error('Shipment associated with dispute not found'), { statusCode: 404 });
   }
 
-  if (caller.role === UserRole.DISTRIBUTOR && shipment.distributorId?.toString() !== caller.userId) {
+  // The shipment is loaded with its merchant and distributor populated.
+  const merchantId = toIdString(shipment.merchantId);
+  const distributorId = toIdString(shipment.distributorId);
+
+  if (caller.role === UserRole.DISTRIBUTOR && distributorId !== caller.userId) {
     throw Object.assign(new Error('Access denied. This shipment does not belong to your distributor account.'), { statusCode: 403 });
   }
 
@@ -89,22 +108,9 @@ const resolveWeightDisputeService = async (id, dto, caller) => {
     if (isApproved) {
       const ref = `REVS-${shipment.awb}`;
 
-      // Refund merchant
-      await applyTransaction(session, shipment.merchantId.toString(), TransactionType.REFUND, dispute.extraCharge, {
-        reference: `${ref}-MERCH`,
-        shipmentId: shipment._id,
-        performedBy: caller.userId,
-        note: `Weight dispute reversal refund for shipment ${shipment.awb}`,
-      });
-
-      // Refund distributor
-      if (shipment.distributorId) {
-        await applyTransaction(session, shipment.distributorId.toString(), TransactionType.REFUND, dispute.extraCharge, {
-          reference: `${ref}-DIST`,
-          shipmentId: shipment._id,
-          performedBy: caller.userId,
-          note: `Weight dispute reversal refund for shipment ${shipment.awb}`,
-        });
+      await refundDisputeCharge(session, { shipment, userId: merchantId, reference: `${ref}-MERCH`, caller });
+      if (distributorId) {
+        await refundDisputeCharge(session, { shipment, userId: distributorId, reference: `${ref}-DIST`, caller });
       }
 
       dispute.status = 'RESOLVED';
@@ -116,7 +122,7 @@ const resolveWeightDisputeService = async (id, dto, caller) => {
 
     try {
       const resultLabel = isApproved ? 'APPROVED (charges reversed)' : 'REJECTED (charges upheld)';
-      await createNotification(shipment.merchantId, {
+      await createNotification(merchantId, {
         title: `Weight Dispute ${isApproved ? 'Approved' : 'Closed'}`,
         message: `Your weight dispute for AWB ${shipment.awb} has been ${resultLabel}.`,
         type: 'DISPUTE',

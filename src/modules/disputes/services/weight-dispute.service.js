@@ -7,7 +7,7 @@ const disputeRepository = require('../dispute.repository');
 const shipmentRepository = require('../../shipments/shipment.repository');
 const financeRepository = require('../../finance/finance.repository');
 const { createNotification } = require('../../notifications/notification.service');
-const { buildWeightDisputeFilter } = require('../shared/dispute.helpers');
+const { buildWeightDisputeFilter, toIdString } = require('../shared/dispute.helpers');
 const { WEIGHT_DISPUTE_EXPIRY_DAYS } = require('../shared/dispute.constants');
 
 const raiseWeightDisputeService = async (dto, caller) => {
@@ -21,6 +21,15 @@ const raiseWeightDisputeService = async (dto, caller) => {
     throw Object.assign(new Error('Shipment not found'), { statusCode: 404 });
   }
 
+  // Checked before any wallet is touched: only one weight dispute is allowed per shipment.
+  if (await disputeRepository.findWeightByShipment(shipmentId)) {
+    throw Object.assign(new Error('A weight dispute already exists for this shipment.'), { statusCode: 409 });
+  }
+
+  // The shipment is loaded with its merchant and distributor populated.
+  const merchantId = toIdString(shipment.merchantId);
+  const distributorId = toIdString(shipment.distributorId);
+
   return runInTransaction(async (session) => {
     const ref = `DISP-${shipment.awb}`;
 
@@ -28,17 +37,18 @@ const raiseWeightDisputeService = async (dto, caller) => {
     const { logAuditEvent } = require('../../audit/audit.service');
 
     // Deduct extraCharge from merchant using applyTransaction
-    await applyTransaction(session, shipment.merchantId.toString(), TransactionType.DISPUTE_CHARGE, extraCharge, {
+    await applyTransaction(session, merchantId, TransactionType.DISPUTE_CHARGE, extraCharge, {
       reference: ref,
       shipmentId: shipment._id,
       performedBy: caller.userId,
       note: `Weight dispute charge for shipment ${shipment.awb}`,
     });
 
-    // Deduct extraCharge from distributor using applyTransaction
-    if (shipment.distributorId) {
-      await applyTransaction(session, shipment.distributorId.toString(), TransactionType.DISPUTE_CHARGE, extraCharge, {
-        reference: ref,
+    // Deduct extraCharge from distributor. The reference must differ from the merchant's:
+    // applyTransaction treats a repeated reference as already processed and skips it.
+    if (distributorId) {
+      await applyTransaction(session, distributorId, TransactionType.DISPUTE_CHARGE, extraCharge, {
+        reference: `${ref}-DIST`,
         shipmentId: shipment._id,
         performedBy: caller.userId,
         note: `Weight dispute charge for shipment ${shipment.awb}`,
@@ -63,7 +73,7 @@ const raiseWeightDisputeService = async (dto, caller) => {
     }, session);
 
     try {
-      await createNotification(shipment.merchantId, {
+      await createNotification(merchantId, {
         title: 'Weight Dispute Raised',
         message: `Weight dispute raised on AWB ${shipment.awb}. Declared: ${declaredWeight}kg | Actual: ${actualWeight}kg. ₹${extraCharge.toFixed(2)} debited. Dispute this within 3 days.`,
         type: 'DISPUTE',
@@ -95,7 +105,7 @@ const submitDisputeProofService = async (id, dto, caller) => {
   }
 
   const shipment = await shipmentRepository.findById(dispute.shipmentId);
-  if (!shipment || shipment.merchantId.toString() !== caller.userId) {
+  if (!shipment || toIdString(shipment.merchantId) !== caller.userId) {
     throw Object.assign(new Error('Access denied. You can only submit proof for your own shipments.'), { statusCode: 403 });
   }
 

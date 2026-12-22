@@ -5,6 +5,8 @@ const {
   getWarehouseByIdService,
   updateContactService,
   updateAddressService,
+  adminListMerchantWarehousesService,
+  adminUpdateWarehouseAddressService,
 } = require('./warehouse.service');
 const {
   createAddressChangeRequestService,
@@ -102,7 +104,27 @@ const cancelRequest = withErrorHandling(async (req, res) => {
   success(res, 'Address change request cancelled', request);
 });
 
+// ─── 10. GET /api/users/:id/warehouses (Super Admin) ──────────────────────────
+const adminListMerchantWarehouses = withErrorHandling(async (req, res) => {
+  const { id } = req.validated.params;
+  const warehouses = await adminListMerchantWarehousesService(id);
+  success(res, 'Warehouses retrieved successfully', { warehouses });
+});
+
+// ─── 11. PATCH /api/users/:id/warehouses/:warehouseId (Super Admin) ───────────
+const adminUpdateWarehouseAddress = withErrorHandling(async (req, res) => {
+  const { id, warehouseId } = req.validated.params;
+  const dto = req.validated.body;
+  const result = await adminUpdateWarehouseAddressService(id, warehouseId, dto, req.user);
+  const message = result.velocitySync.attempted && !result.velocitySync.synced
+    ? 'Warehouse address updated, but Velocity sync failed. It will be re-registered on the next shipment.'
+    : 'Warehouse address updated successfully';
+  success(res, message, result);
+});
+
 module.exports = {
+  adminListMerchantWarehouses,
+  adminUpdateWarehouseAddress,
   getWarehouses,
   getWarehouseById,
   updateContact,

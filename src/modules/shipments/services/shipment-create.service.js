@@ -13,6 +13,7 @@ const userRepository = require('../../users/user.repository');
 const { applyTransaction } = require('../../finance/finance.service');
 const { createNotification } = require('../../notifications/notification.service');
 const { calculateShippingCost } = require('../../pricing/pricing.service');
+const { getLiveCarrierCost } = require('./shipment-carrier-rate.service');
 // Address book integration — lazy-required to avoid circular dependency issues
 const addressBookRepository = require('../../users/address-book.repository');
 const { markAddressUsedService } = require('../../users/address-book.service');
@@ -236,12 +237,11 @@ const createShipmentService = async (dto, caller) => {
     country: 'India',
   };
 
-  // Validate pricing - use actual carrier rate if provided, otherwise fall back to rate card calculation
-  let carrierCost = dto.carrierCost || null;
+  // A chosen carrier is always priced from Velocity's live rate, fetched here so the
+  // client cannot influence it. Without one, the internal rate card applies.
   let pricing;
 
-  if (carrierCost && dto.carrierId) {
-    // Use the actual carrier rate from Velocity API
+  if (dto.carrierId) {
     const rateCard = await RateCard.findOne({ serviceType: dto.serviceType || 'STANDARD', isActive: true });
     if (!rateCard) {
       throw Object.assign(new Error(`No active rate card found for service type: ${dto.serviceType || 'STANDARD'}`), { statusCode: 400 });
@@ -252,7 +252,18 @@ const createShipmentService = async (dto, caller) => {
       marginConfig = await MarginConfig.findOne({ distributorId, rateCardId: rateCard._id, isActive: true });
     }
 
-    const actualCarrierCost = Number(carrierCost);
+    // The parcel is collected from the warehouse, so that is the pincode Velocity bills from.
+    const actualCarrierCost = await getLiveCarrierCost({
+      carrierId: dto.carrierId,
+      originPincode: warehouse.pincode,
+      destinationPincode: dto.destination.pincode,
+      weight: dto.weight,
+      length: dto.length,
+      breadth: dto.breadth,
+      height: dto.height,
+      isCOD,
+      codAmount,
+    });
     let merchantCost = actualCarrierCost;
     let distributorCost = actualCarrierCost;
     let vexaroProfit = 0;
@@ -315,6 +326,14 @@ const createShipmentService = async (dto, caller) => {
       isCOD,
       codAmount,
     });
+  }
+
+  // Never charge more than the price the user confirmed on screen.
+  if (dto.expectedCost !== undefined && pricing.merchantCost > dto.expectedCost + 0.01) {
+    throw Object.assign(
+      new Error(`The courier rate has changed to ₹${pricing.merchantCost.toFixed(2)}. Please check the rates again before booking.`),
+      { statusCode: 409 },
+    );
   }
 
   const superAdminShare = roundMoney(distributorId ? pricing.distributorCost : pricing.merchantCost);

@@ -64,6 +64,12 @@ const requestIdParamsSchema = z.object({
   requestId: objectIdSchema,
 });
 
+// Super Admin: /users/:id/warehouses/:warehouseId (id = merchant user id)
+const merchantWarehouseParamsSchema = z.object({
+  id: objectIdSchema,
+  warehouseId: objectIdSchema,
+});
+
 module.exports = {
   updateContactSchema,
   addressChangeRequestSchema,
@@ -71,4 +77,5 @@ module.exports = {
   listRequestsQuerySchema,
   warehouseIdParamsSchema,
   requestIdParamsSchema,
+  merchantWarehouseParamsSchema,
 };

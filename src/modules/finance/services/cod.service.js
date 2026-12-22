@@ -79,12 +79,13 @@ const remitCODService = async (codId, dto, caller) => {
       }
     }
 
-    // Credit Distributor with distributor margin
+    // Credit Distributor with distributor margin. Its reference must differ from the admin's:
+    // applyTransaction skips a reference it has already processed.
     if (!shippingSettledAtBooking && distributorMargin > 0 && cod.distributorId) {
       await applyTransaction(session, cod.distributorId.toString(), TransactionType.COD_CREDIT, distributorMargin, {
         shipmentId:  cod.shipmentId,
         performedBy: caller.userId,
-        reference:   `COD-MARGIN-${cod._id}`,
+        reference:   `COD-MARGIN-${cod._id}-DIST`,
         note:        `Distributor margin from COD shipment ${shipment.awb}`,
       });
     }

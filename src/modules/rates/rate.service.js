@@ -4,6 +4,7 @@ const rateRepository = require('./rate.repository');
 const userRepository = require('../users/user.repository');
 const { delPattern, del, KEYS } = require('../../utils/cache');
 const { UserRole } = require('../../constants');
+const { toVisibleRateCard } = require('../pricing/cost-visibility');
 
 /**
  * Rate Service
@@ -62,13 +63,16 @@ const saveMarginConfigService = async (distributorId, dto) => {
 const calculateRateService = async (dto, user) => {
   const { weight, serviceType, isCOD, codAmount, rateCardId } = dto;
 
-  const card = rateCardId
+  const storedCard = rateCardId
     ? await rateRepository.findCardById(rateCardId)
     : await rateRepository.findOneCard({ serviceType, isActive: true }); // note: sorted in repo or we sort here
 
-  if (!card) {
+  if (!storedCard) {
     throw Object.assign(new Error('No rate card found for the requested service type'), { statusCode: 404 });
   }
+
+  // Quote the rates this user is charged, so Vexaro's markup is included but not revealed.
+  const card = toVisibleRateCard(storedCard, user);
 
   // Find the matching weight slab
   const sortedSlabs = [...card.weightSlabs].sort((a, b) => a.upToKg - b.upToKg);

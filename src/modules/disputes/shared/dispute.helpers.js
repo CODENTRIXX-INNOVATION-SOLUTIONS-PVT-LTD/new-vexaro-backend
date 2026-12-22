@@ -35,7 +35,11 @@ const buildWeightDisputeFilter = async (caller, query) => {
   return filter;
 };
 
+/** ID of a reference whether or not it has been populated; '' when empty. */
+const toIdString = (value) => (value ? (value._id || value).toString() : '');
+
 module.exports = {
+  toIdString,
   buildFilter,
   buildWeightDisputeFilter,
 };
