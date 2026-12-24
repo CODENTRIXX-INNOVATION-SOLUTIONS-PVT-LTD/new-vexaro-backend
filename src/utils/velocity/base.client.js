@@ -3,6 +3,7 @@
 const axios = require('axios');
 const { env } = require('../../config/env');
 const logger = require('../logger');
+const { toCourierError } = require('./courier-error');
 
 // Buffer of 5 minutes — refresh the token before it actually expires
 const TOKEN_EXPIRY_BUFFER_MS = 5 * 60 * 1000;
@@ -69,19 +70,13 @@ class VelocityBaseClient {
         ? JSON.stringify(httpErr.response.data)
         : httpErr.message;
       logger.error('velocity_auth_http_failed', { error: detail });
-      throw Object.assign(
-        new Error(`Velocity authentication failed: ${detail}`),
-        { statusCode: 503 },
-      );
+      throw toCourierError(httpErr, null, 503);
     }
 
     const token = response.data?.token;
     if (!token) {
       logger.error('velocity_auth_no_token', { body: JSON.stringify(response.data) });
-      throw Object.assign(
-        new Error('Velocity authentication failed: token not present in response'),
-        { statusCode: 503 },
-      );
+      throw toCourierError(new Error(), null, 503);
     }
 
     this.cachedToken = token;

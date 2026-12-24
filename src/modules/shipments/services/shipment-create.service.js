@@ -449,7 +449,7 @@ const createShipmentService = async (dto, caller) => {
               statusHistory: {
                 status: ShipmentStatus.CANCELLED,
                 updatedBy: caller.userId,
-                note: `Carrier booking failed: ${apiErr.message}. Refunding charges.`,
+                note: `${apiErr.message} Charges refunded.`,
               },
             },
           },
@@ -460,7 +460,7 @@ const createShipmentService = async (dto, caller) => {
       console.error('CRITICAL: Failed to execute compensation logic for failed shipment booking!', compErr.message);
     }
 
-    throw Object.assign(new Error(`Carrier booking failed: ${apiErr.message}. Your payment has been refunded.`), { statusCode: 502 });
+    throw Object.assign(new Error(`${apiErr.message} Your payment has been refunded.`), { statusCode: 502 });
   }
 
   // 3. Complete booking: persist carrier details

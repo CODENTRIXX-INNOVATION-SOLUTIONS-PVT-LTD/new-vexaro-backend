@@ -2,6 +2,7 @@
 
 const axios = require('axios');
 const logger = require('../logger');
+const { toCourierError } = require('./courier-error');
 
 function extractVelocityError(err, fallback = 'Velocity API request failed') {
   const data = err.response?.data;
@@ -56,13 +57,13 @@ class VelocityRateClient {
         } catch (retryErr) {
           const detail = extractVelocityError(retryErr, retryErr.message);
           logger.error('velocity_serviceability_http_failed', { error: detail });
-          throw Object.assign(new Error(`Velocity serviceability check failed: ${detail}`), { statusCode: 502 });
+          throw toCourierError(retryErr, 'Could not check courier availability');
         }
       } else {
         if (httpErr.statusCode) throw httpErr;
         const detail = extractVelocityError(httpErr, httpErr.message);
         logger.error('velocity_serviceability_http_failed', { error: detail });
-        throw Object.assign(new Error(`Velocity serviceability check failed: ${detail}`), { statusCode: 502 });
+        throw toCourierError(httpErr, 'Could not check courier availability');
       }
     }
 
@@ -75,7 +76,7 @@ class VelocityRateClient {
 
     const msg = response.data?.message || 'Velocity serviceability returned non-SUCCESS status';
     logger.warn('velocity_serviceability_non_success', { body: response.data });
-    throw Object.assign(new Error(`Velocity serviceability check failed: ${msg}`), { statusCode: 502 });
+    throw toCourierError(new Error(msg), 'Could not check courier availability');
   }
 
   async getRates(params) {
@@ -122,13 +123,13 @@ class VelocityRateClient {
         } catch (retryErr) {
           const detail = extractVelocityError(retryErr, retryErr.message);
           logger.error('velocity_rates_http_failed', { error: detail });
-          throw Object.assign(new Error(`Velocity rates fetch failed: ${detail}`), { statusCode: 502 });
+          throw toCourierError(retryErr, 'Could not get courier rates');
         }
       } else {
         if (httpErr.statusCode) throw httpErr;
         const detail = extractVelocityError(httpErr, httpErr.message);
         logger.error('velocity_rates_http_failed', { error: detail });
-        throw Object.assign(new Error(`Velocity rates fetch failed: ${detail}`), { statusCode: 502 });
+        throw toCourierError(httpErr, 'Could not get courier rates');
       }
     }
 
@@ -138,7 +139,7 @@ class VelocityRateClient {
 
     const msg = response.data?.message || 'Velocity rates API returned non-SUCCESS status';
     logger.warn('velocity_rates_non_success', { body: response.data });
-    throw Object.assign(new Error(`Velocity rates fetch failed: ${msg}`), { statusCode: 502 });
+    throw toCourierError(new Error(msg), 'Could not get courier rates');
   }
 
   async getSummaryReport(startDateTime, endDateTime, shipmentType) {
@@ -160,10 +161,7 @@ class VelocityRateClient {
         ? JSON.stringify(httpErr.response.data)
         : httpErr.message;
       logger.error('velocity_summary_report_http_failed', { error: detail });
-      throw Object.assign(
-        new Error(`Velocity summary report failed: ${detail}`),
-        { statusCode: 502 },
-      );
+      throw toCourierError(httpErr, 'Could not load the courier report');
     }
 
     if (response.data?.status === 'SUCCESS') {
@@ -172,7 +170,7 @@ class VelocityRateClient {
 
     const msg = response.data?.message || 'Velocity reports API returned non-SUCCESS status';
     logger.warn('velocity_summary_report_non_success', { body: response.data });
-    throw Object.assign(new Error(`Velocity summary report failed: ${msg}`), { statusCode: 502 });
+    throw toCourierError(new Error(msg), 'Could not load the courier report');
   }
 }
 
