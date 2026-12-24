@@ -2,6 +2,7 @@
 
 const axios = require('axios');
 const logger = require('../logger');
+const { toCourierError } = require('./courier-error');
 
 class VelocityWarehouseClient {
   constructor(baseClient) {
@@ -55,10 +56,7 @@ class VelocityWarehouseClient {
         ? JSON.stringify(httpErr.response.data)
         : httpErr.message;
       logger.error('velocity_warehouse_create_http_failed', { error: detail });
-      throw Object.assign(
-        new Error(`Velocity createWarehouse failed: ${detail}`),
-        { statusCode: 502 },
-      );
+      throw toCourierError(httpErr, 'Could not register the warehouse with the courier');
     }
 
     if (response.data?.status === 'SUCCESS') {
@@ -72,10 +70,7 @@ class VelocityWarehouseClient {
 
     const msg = response.data?.message || 'Velocity returned non-SUCCESS on warehouse create';
     logger.warn('velocity_warehouse_create_non_success', { body: response.data });
-    throw Object.assign(
-      new Error(`Velocity createWarehouse failed: ${msg}`),
-      { statusCode: 502 },
-    );
+    throw toCourierError(new Error(msg), 'Could not register the warehouse with the courier');
   }
 }
 

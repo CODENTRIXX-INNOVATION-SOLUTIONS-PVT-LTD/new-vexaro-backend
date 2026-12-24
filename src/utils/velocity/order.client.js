@@ -2,6 +2,7 @@
 
 const axios = require('axios');
 const logger = require('../logger');
+const { toCourierError } = require('./courier-error');
 
 function formatPhoneNumber(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -155,7 +156,7 @@ class VelocityOrderClient {
       if (err.statusCode) throw err;
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_forward_order_failed', { error: detail });
-      throw Object.assign(new Error(`Velocity order booking failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not book the courier');
     }
   }
 
@@ -251,7 +252,7 @@ class VelocityOrderClient {
       if (err.statusCode) throw err;
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_reverse_order_failed', { error: detail });
-      throw Object.assign(new Error(`Velocity reverse order booking failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not book the return pickup');
     }
   }
 
@@ -268,7 +269,7 @@ class VelocityOrderClient {
     } catch (err) {
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_cancel_failed', { awbs, error: detail });
-      throw Object.assign(new Error(`Velocity cancel failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not cancel the shipment with the courier');
     }
   }
 
@@ -285,7 +286,7 @@ class VelocityOrderClient {
     } catch (err) {
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_reattempt_failed', { awb: payload.awb, error: detail });
-      throw Object.assign(new Error(`Velocity reattempt failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not request a delivery reattempt');
     }
   }
 
@@ -302,7 +303,7 @@ class VelocityOrderClient {
     } catch (err) {
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_rto_failed', { awb, error: detail });
-      throw Object.assign(new Error(`Velocity initiate RTO failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not start the return to origin');
     }
   }
 
@@ -318,7 +319,7 @@ class VelocityOrderClient {
     } catch (err) {
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_forward_shipments_failed', { error: detail });
-      throw Object.assign(new Error(`Velocity forward shipment details failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not load shipments from the courier');
     }
   }
 
@@ -334,7 +335,7 @@ class VelocityOrderClient {
     } catch (err) {
       const detail = err.response?.data ? JSON.stringify(err.response.data) : err.message;
       logger.error('velocity_return_shipments_failed', { error: detail });
-      throw Object.assign(new Error(`Velocity return shipment details failed: ${detail}`), { statusCode: 502 });
+      throw toCourierError(err, 'Could not load return shipments from the courier');
     }
   }
 }

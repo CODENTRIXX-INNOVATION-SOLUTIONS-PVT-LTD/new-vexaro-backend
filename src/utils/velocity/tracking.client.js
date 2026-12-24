@@ -2,6 +2,7 @@
 
 const axios = require('axios');
 const logger = require('../logger');
+const { toCourierError } = require('./courier-error');
 
 const normalizeTrackingResponse = (body, awbs) => {
   const candidate = body?.result || body?.payload || body?.data || body;
@@ -53,10 +54,7 @@ class VelocityTrackingClient {
         ? JSON.stringify(httpErr.response.data)
         : httpErr.message;
       logger.error('velocity_tracking_http_failed', { awbs, error: detail });
-      throw Object.assign(
-        new Error(`Velocity tracking failed: ${detail}`),
-        { statusCode: 502 },
-      );
+      throw toCourierError(httpErr, 'Could not load tracking details');
     }
 
     // Normalise: always return a plain object keyed by carrier AWB.
